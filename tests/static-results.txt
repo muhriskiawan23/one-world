@@ -1,0 +1,11 @@
+test_clock_design (__main__.SourceChecks.test_clock_design) ... ok
+test_lab_namespace (__main__.SourceChecks.test_lab_namespace) ... ok
+test_no_external_services (__main__.SourceChecks.test_no_external_services) ... ok
+test_notice (__main__.SourceChecks.test_notice) ... ok
+test_project_entry (__main__.SourceChecks.test_project_entry) ... ok
+test_resource_links (__main__.SourceChecks.test_resource_links) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.001s
+
+OK

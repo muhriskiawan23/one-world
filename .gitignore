@@ -1,0 +1,9 @@
+.godot/
+*.apk
+*.aab
+*.pck
+*.tmp
+export_presets.cfg
+.env
+.env.*
+*.keystore
