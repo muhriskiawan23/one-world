@@ -1,5 +1,14 @@
-# Checkpoint v0.1.0 — local source
-- Source and foundation baseline created; static checks executed (see tests/static-results.txt).
-- Godot engine and Android export tooling unavailable here; runtime smoke test, rendering, collision and mobile performance not verified. No APK, production login, multiplayer, ecology, official planet or live backend yet.
-- GitHub connector exposes file/commit operations for existing repos but no repository creation action. Local Git checkpoint only; no remote push. Create an empty private `one-world` repo and connect it before publishing source. Do not modify existing BOR AI/BCC repos.
-- Next action: run Godot runtime gates from README on a compatible machine or development environment, then fix actual failures before proceeding. No spend incurred in this environment.
+# Checkpoint v0.1.1 — runtime validation gate
+
+Parent: Genesis Lab v0.1.0 (6d933d9). Development only.
+
+Changes:
+- Idempotent touch direction state and cleanup on application focus loss/pause.
+- Reject invalid saved coordinates; avoid duplicate input-map registration; reset vertical velocity on ground.
+- Named first-entry controls and enforce acknowledgement even if pressed signal is emitted directly.
+- Actual scene integration test checks entry, terrain collision, movement, camera, streaming and persistence.
+- Bounded headless validation script isolates local save directory and fails on engine/script errors or missing success markers.
+
+Verification: v0.1.0 static suite rerun locally: 6/6 passed. v0.1.1 runtime not run; Godot unavailable and network download blocked in authoring environment. No claim of rendering/device validation. Local test world only; no Google login, server or multiplayer. No paid services activated.
+
+Next gate: execute tests/run_validation.sh with Godot 4.3 on Linux, fix any runtime failure, then test graphics and Android input on actual device. Do not advance to official Genesis or claim G1 passed until validated. See README.

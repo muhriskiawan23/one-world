@@ -27,12 +27,14 @@ func _ready() -> void:
 	var epoch := int(state.get("epoch",now-1200))
 	clock = Clock.new(epoch,int(state.get("last_seen",epoch)))
 	add_child(terrain)
-	var pos := Vector3(0,terrain.height_at(0,0)+1,0)
+	var spawn := Vector3(0,terrain.height_at(0,0)+1,0)
+	var pos := spawn
 	var saved = state.get("position",[])
 	if saved is Array and saved.size() == 3:
-		pos = Vector3(float(saved[0]),float(saved[1]),float(saved[2]))
-		if not pos.is_finite() or absf(pos.x)>100000 or absf(pos.z)>100000:
-			pos = Vector3(0,terrain.height_at(0,0)+1,0)
+		if _numeric(saved[0]) and _numeric(saved[1]) and _numeric(saved[2]):
+			pos = Vector3(float(saved[0]),float(saved[1]),float(saved[2]))
+			if not pos.is_finite() or absf(pos.x)>100000 or absf(pos.z)>100000 or absf(pos.y)>200:
+				pos = spawn
 	terrain.stream(pos)
 	add_child(player)
 	player.position = pos
@@ -46,8 +48,12 @@ func _ready() -> void:
 		_show_notice()
 	_save_state()
 
+func _numeric(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
 func _bind(action: String,key: Key) -> void:
-	if not InputMap.has_action(action): InputMap.add_action(action)
+	if InputMap.has_action(action): return
+	InputMap.add_action(action)
 	var event := InputEventKey.new()
 	event.physical_keycode = key
 	InputMap.action_add_event(action,event)
@@ -113,11 +119,12 @@ func _touch_button(parent: Control,label: String,offset: Vector2,dir: Vector2) -
 	b.offset_top = offset.y
 	b.offset_right = offset.x+64
 	b.offset_bottom = offset.y+64
-	b.button_down.connect(func(): player.touch_move += dir)
-	b.button_up.connect(func(): player.touch_move -= dir)
+	b.button_down.connect(func(): player.set_touch_direction(dir, true))
+	b.button_up.connect(func(): player.set_touch_direction(dir, false))
 
 func _show_notice() -> void:
 	var modal := CanvasLayer.new()
+	modal.name = "FirstEntryNotice"
 	modal.layer = 10
 	add_child(modal)
 	var bg := ColorRect.new()
@@ -141,14 +148,17 @@ func _show_notice() -> void:
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(notice)
 	var check := CheckBox.new()
+	check.name = "NoticeAcknowledgement"
 	check.text = "I understand / Saya memahami"
 	box.add_child(check)
 	var begin := Button.new()
+	begin.name = "EnterLab"
 	begin.text = "Enter development world"
 	begin.disabled = true
 	box.add_child(begin)
 	check.toggled.connect(func(value: bool): begin.disabled = not value)
 	begin.pressed.connect(func():
+		if not check.button_pressed: return
 		accepted = true
 		player.enabled = true
 		modal.queue_free()

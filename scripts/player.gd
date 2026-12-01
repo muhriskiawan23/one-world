@@ -7,7 +7,7 @@ var pivot := Node3D.new()
 var arm := SpringArm3D.new()
 var camera := Camera3D.new()
 var avatar := Node3D.new()
-var touch_move := Vector2.ZERO
+var touch_directions: Dictionary = {}
 var touch_jump := false
 var enabled := false
 var swimming := false
@@ -73,9 +73,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.45:
 		look(event.relative)
 
+func set_touch_direction(direction: Vector2, active: bool) -> void:
+	if active and enabled:
+		touch_directions[direction] = true
+	else:
+		touch_directions.erase(direction)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		touch_directions.clear()
+		touch_jump = false
+
 func _physics_process(delta: float) -> void:
 	if not enabled: return
-	var move := Input.get_vector("move_left","move_right","move_forward","move_back") + touch_move
+	var move := Input.get_vector("move_left","move_right","move_forward","move_back")
+	for direction in touch_directions:
+		move += Vector2(direction)
 	move = move.limit_length(1.0)
 	var dir := Vector3(move.x,0,move.y).rotated(Vector3.UP,yaw)
 	var speed := RUN_SPEED if Input.is_action_pressed("run") else SPEED
@@ -91,6 +104,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 9.8*delta
 	elif jump:
 		velocity.y = 4.3
+	else:
+		velocity.y = 0.0
 	if dir.length_squared() > 0.01:
 		avatar.rotation.y = atan2(dir.x,dir.z)
 	move_and_slide()
