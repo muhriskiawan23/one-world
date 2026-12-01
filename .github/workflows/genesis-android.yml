@@ -1,0 +1,89 @@
+name: Genesis Android Lab APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: genesis-android-lab
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download verified Godot and Android template
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/godot-android"
+          mkdir -p "$dir"
+          cd "$dir"
+          base="https://github.com/godotengine/godot-builds/releases/download/4.3-stable"
+          curl -fsSL --retry 2 --max-time 90 "$base/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          for asset in Godot_v4.3-stable_linux.x86_64.zip Godot_v4.3-stable_export_templates.tpz; do
+            curl -fsSL --retry 2 --max-time 240 "$base/$asset" -o "$asset"
+            awk -v asset="$asset" '$2 == asset || $2 == "*" asset {print}' SHA512-SUMS.txt > checksum.txt
+            test -s checksum.txt
+            sha512sum --check checksum.txt
+          done
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q -j Godot_v4.3-stable_export_templates.tpz 'templates/android_debug.apk' -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          echo "GODOT_BIN=$dir/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Configure Android SDK and lab signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 not installed}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK not installed}}"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then sdkmanager="$(command -v sdkmanager)"; fi
+          "$sdkmanager" --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          key="$RUNNER_TEMP/genesis-lab-debug.keystore"
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 3650 -alias androiddebugkey -keypass android -storepass android -keystore "$key" -dname "CN=ONE WORLD Development Lab" -storetype JKS
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$sdk"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$key"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Export and verify debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/check_source.py
+          cp build/android/lab-preset.cfg export_presets.cfg
+          mkdir -p "$RUNNER_TEMP/genesis-apk"
+          apk="$RUNNER_TEMP/genesis-apk/ONE-WORLD-Genesis-Lab.apk"
+          "$GODOT_BIN" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/android-import.log"
+          "$GODOT_BIN" --headless --path . --export-debug "Android Lab" "$apk" 2>&1 | tee "$RUNNER_TEMP/android-export.log"
+          if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$RUNNER_TEMP/android-import.log" "$RUNNER_TEMP/android-export.log"; then exit 1; fi
+          test -s "$apk"
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/genesis-apk/APK-info.txt"
+          grep -q "package: name='com.oneworld.genesislab'" "$RUNNER_TEMP/genesis-apk/APK-info.txt"
+          (cd "$RUNNER_TEMP/genesis-apk" && sha256sum ONE-WORLD-Genesis-Lab.apk > SHA256SUMS.txt)
+      - name: Save private test APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ONE-WORLD-Genesis-Lab-Android
+          path: ${{ runner.temp }}/genesis-apk/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
